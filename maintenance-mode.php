@@ -1,8 +1,8 @@
 <?php
 /*
 Plugin Name: Maintenance Mode
-Description: Closing site for users with language selection
-Version: 1.5
+Description: Closing site for users with configurable language selection via JSON
+Version: 1.6
 Author: n3oblog
 */
 
@@ -10,27 +10,37 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit; 
 }
 
+function maintenance_mode_get_languages() {
+    $file_path = plugin_dir_path(__FILE__) . 'languages.json';
+    
+    if (file_exists($file_path)) {
+        $json_content = file_get_contents($file_path);
+        $languages = json_decode($json_content, true);
+        
+        if (json_last_error() === JSON_ERROR_NONE && is_array($languages) && !empty($languages)) {
+            return $languages;
+        }
+    }
+
+    return [
+        'ru' => [
+            'name'      => 'Русский (RU)',
+            'html_lang' => 'ru',
+            'title'     => 'Технические работы',
+            'header'    => 'Сайт временно недоступен. Ведутся технические работы.'
+        ]
+    ];
+}
+
 function maintenance_mode() {
     if (get_option('maintenance_mode_enabled') == '1' && !current_user_can('manage_options') && !is_user_logged_in()) {
         header('HTTP/1.1 503 Service Temporarily Unavailable');
         header('Retry-After: 3600');
         
+        $translations = maintenance_mode_get_languages();
         $lang = get_option('maintenance_mode_lang', 'ru');
 
-        $translations = [
-            'ru' => [
-                'html_lang' => 'ru',
-                'title'     => 'Технические работы',
-                'header'    => 'Сайт временно недоступен. Ведутся технические работы.'
-            ],
-            'en' => [
-                'html_lang' => 'en',
-                'title'     => 'Maintenance Mode',
-                'header'    => 'Temporarily Unavailable. Maintenance Work.'
-            ]
-        ];
-
-        $current_text = isset($translations[$lang]) ? $translations[$lang] : $translations['ru'];
+        $current_text = isset($translations[$lang]) ? $translations[$lang] : reset($translations);
         
         echo '<!DOCTYPE html>
         <html lang="' . esc_attr($current_text['html_lang']) . '">
@@ -85,11 +95,14 @@ function maintenance_mode_menu() {
 add_action('admin_menu', 'maintenance_mode_menu');
 
 function maintenance_mode_settings_page() {
+    $languages = maintenance_mode_get_languages();
+
     if ($_SERVER['REQUEST_METHOD'] == 'POST' && check_admin_referer('maintenance_settings_nonce')) {
         $enabled = isset($_POST['maintenance_mode_enabled']) ? '1' : '0';
         update_option('maintenance_mode_enabled', $enabled);
         
-        $lang = isset($_POST['maintenance_mode_lang']) && $_POST['maintenance_mode_lang'] === 'en' ? 'en' : 'ru';
+        $posted_lang = isset($_POST['maintenance_mode_lang']) ? sanitize_key($_POST['maintenance_mode_lang']) : 'ru';
+        $lang = array_key_exists($posted_lang, $languages) ? $posted_lang : array_key_first($languages);
         update_option('maintenance_mode_lang', $lang);
 
         echo '<div class="updated"><p>Настройки успешно обновлены. / Settings updated.</p></div>';
@@ -114,11 +127,14 @@ function maintenance_mode_settings_page() {
                 <tr valign="top">
                     <th scope="row">Язык заглушки / Language</th>
                     <td>
-                        <select name="maintenance_mode_lang" style="width: 150px;">
-                            <option value="ru" <?php selected('ru', $current_lang); ?>>Русский (RU)</option>
-                            <option value="en" <?php selected('en', $current_lang); ?>>English (EN)</option>
+                        <select name="maintenance_mode_lang" style="width: 200px;">
+                            <?php foreach ($languages as $code => $data) : ?>
+                                <option value="<?php echo esc_attr($code); ?>" <?php selected($code, $current_lang); ?>>
+                                    <?php echo esc_html($data['name']); ?>
+                                </option>
+                            <?php endforeach; ?>
                         </select>
-                        <p class="description">Выберите язык, на котором будет отображаться страница тех. работ.</p>
+                        <p class="description">Языки загружаются из файла <code>languages.json</code> в папке плагина.</p>
                     </td>
                 </tr>
             </table>
