@@ -1,0 +1,20 @@
+{
+    "ru": {
+        "name": "Русский (RU)",
+        "html_lang": "ru",
+        "title": "Технические работы",
+        "header": "Сайт временно недоступен. Ведутся технические работы."
+    },
+    "en": {
+        "name": "English (EN)",
+        "html_lang": "en",
+        "title": "Maintenance Mode",
+        "header": "Temporarily Unavailable. Maintenance Work."
+    },
+    "de": {
+        "name": "Deutsch (DE)",
+        "html_lang": "de",
+        "title": "Wartungsmodus",
+        "header": "Vorübergehend nicht verfügbar. Wartungsarbeiten."
+    }
+}
